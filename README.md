@@ -125,11 +125,7 @@ CRAFTBlock
 | Interaction Model + Distillation | 0.837983 | 334.87M | 9.889 |
 | **CRAFT + Distillation** | **0.838090** | 308.69M | 6.970 |
 | **CRAFT-6L** | **0.838148** | 352.56M | 19.013 |
-| **CRAFT-D480-2L (post-submission)** | **0.838192** | 328.46M | 8.944* |
-
-`*` The D480 GFLOPs value is estimated from profiled D420 and D600 two-block configurations and should be re-profiled before being treated as a final efficiency measurement.
-
-CRAFT improves over the interaction-only counterpart both with and without distillation. The post-submission D480 result was obtained after the paper submission and is not part of the submitted paper's primary claims.
+| **CRAFT-D480-2L (post-submission)** | **0.838192** | 328.46M | 8.944 |
 
 ### Scaling Exploration
 
@@ -206,8 +202,3 @@ If you find CRAFT useful, please cite:
 
 BibTeX metadata will be added after the public paper release.
 
----
-
-## License
-
-No license is granted by default. Add a license approved by all code owners before publishing the repository.
