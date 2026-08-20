@@ -4,7 +4,7 @@
 
 <div align="center">
 
-<p><em>A flow-inspired, intent-guided framework for unified recommendation.</em></p>
+<p><em>“This code is the official implementation for the 🏆1st‑place academic‑track solution of the TAAC‑UniRec challenge & our workshop paper.”</em></p>
 <h4 align="center">
   
 [Zichen Luo](https://github.com/AshleyLuo001)<sup>1,2</sup>,
