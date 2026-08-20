@@ -147,13 +147,35 @@ Representation diagnostics further show that additional CRAFT blocks primarily e
 
 ---
 
+## 🔬 Representation Diagnostics
+
+### Depth selectively expands the transport interface
+
+![Intent-carrier effective rank across depth](assets/intent_carrier_rank_scaling.png)
+
+**Figure 1.** Effective-rank analysis across CRAFT depth. The intent-carrier space expands substantially from `70.4` at one block to `158.2` at six blocks, while the final readout and sequence-summary spaces remain compact. The original plot labels this space as “Query carriers”; in the paper-aligned terminology used by this repository, these are the **intent carriers**.
+
+This pattern is consistent with CRAFT's transport view: additional blocks primarily enlarge the intermediate interface that carries contextual and behavioral evidence, rather than uniformly increasing the dimensionality of every representation.
+
+### CRAFT changes representation geometry beyond distillation
+
+![CRAFT representation diagnostics](assets/craft_representation_diagnostics.png)
+
+**Figure 2.** Comparison of validation behavior, intent-carrier rank, and sequence-summary rank across the interaction baseline, CRAFT, and their distilled variants. CRAFT improves the non-sequential-to-sequential performance gap without relying solely on distillation, while the distilled CRAFT variant achieves the strongest final AUC and the highest sequence-summary rank in this comparison.
+
+These diagnostics are complementary rather than standalone proofs. The AUC panel measures ranking quality, while the rank panels indicate how much usable representation space is retained in the intent and sequence interfaces. Together they support the central claim that CRAFT contributes a transport mechanism, not only an additional prediction-head capacity.
+
+---
+
 ## 📦 Model Release
 
 ```text
 CRAFT/
 ├── assets/
 │   ├── craft_architecture.png
-│   └── craft_scaling.png
+│   ├── craft_scaling.png
+│   ├── intent_carrier_rank_scaling.png
+│   └── craft_representation_diagnostics.png
 ├── craft_model.py
 ├── README.md
 ├── requirements.txt
@@ -174,7 +196,6 @@ The release does not include:
 - ❌ preprocessing and feature-engineering pipelines;
 - ❌ training, distillation, or platform submission code;
 - ❌ checkpoints, logs, or internal experiment configurations.
-
 ---
 
 ## ⬇️ Installation
