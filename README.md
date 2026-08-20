@@ -1,15 +1,25 @@
 <h1 align="center">
-  CRAFT: Contextual Residual Adaptive Feature Transport
+  From Feature Interaction to Feature Transport - A Unified Blockfor Scalable Recommendation Models
 </h1>
 
 <div align="center">
 
-<p><em>A flow-inspired, transport-before-interaction framework for unified recommendation.</em></p>
+<p><em>A flow-inspired, intent-guided framework for unified recommendation.</em></p>
+<h4 align="center">
+  
+[Zichen Luo](https://github.com/AshleyLuo001)<sup>1,2</sup>,
+Jiachen Guo<sup>1,2</sup>,
+Keming Gu<sup>1,2</sup>,
+Jie Zhang<sup>1,2</sup>
+
+  
+<sup>1</sup>Tianjin University  <sup>2</sup>VIMA Group
 
 [![Paper](https://img.shields.io/badge/Paper-CRAFT-A42C25?style=for-the-badge&logo=arxiv&logoColor=white)](#-citation)
 [![Model](https://img.shields.io/badge/Model-Source_Code-2F80ED?style=for-the-badge&logo=pytorch&logoColor=white)](craft_model.py)
 [![Best AUC](https://img.shields.io/badge/Best_Test_AUC-0.838192-00A67E?style=for-the-badge)](#-performance)
 [![Competition](https://img.shields.io/badge/TAAC2026-UniRec-7B61FF?style=for-the-badge)](https://algo.qq.com/)
+</h4>
 
 </div>
 
