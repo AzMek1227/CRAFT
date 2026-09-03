@@ -230,7 +230,7 @@ For inference, call `model.eval()` before `model.predict(...)` to disable dropou
 If you find CRAFT useful, please cite:
 
 > **From Feature Interaction to Feature Transport: A Unified Block for Scalable Recommendation Models.**
-
+```bibtex
 @misc{luo2026featureinteractionfeaturetransport,
       title={From Feature Interaction to Feature Transport - A Unified Block for Scalable Recommendation Models}, 
       author={Zichen Luo and Jiachen Guo and Keming Gu and Jie Zhang},
