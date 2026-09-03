@@ -231,5 +231,13 @@ If you find CRAFT useful, please cite:
 
 > **From Feature Interaction to Feature Transport: A Unified Block for Scalable Recommendation Models.**
 
-BibTeX metadata will be added after the public paper release.
+@misc{luo2026featureinteractionfeaturetransport,
+      title={From Feature Interaction to Feature Transport - A Unified Block for Scalable Recommendation Models}, 
+      author={Zichen Luo and Jiachen Guo and Keming Gu and Jie Zhang},
+      year={2026},
+      eprint={2609.01655},
+      archivePrefix={arXiv},
+      primaryClass={cs.IR},
+      url={https://arxiv.org/abs/2609.01655}, 
+}
 
