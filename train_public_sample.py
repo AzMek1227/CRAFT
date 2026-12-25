@@ -120,8 +120,10 @@ def main():
     parser.add_argument("--compare", action="store_true", help="also train a zero-block baseline")
     parser.add_argument("--compare-mixers", action="store_true",
                         help="also train with the two outer Mixer projections")
+    parser.add_argument("--matched-zero-block", action="store_true",
+                        help="train only the zero-block control with shared initialization")
     args = parser.parse_args()
-    if args.compare and args.compare_mixers:
+    if sum((args.compare, args.compare_mixers, args.matched_zero_block)) > 1:
         parser.error("choose only one comparison")
     if args.seq_cap < 1 or args.steps < 1:
         parser.error("seq-cap and steps must be positive")
@@ -152,6 +154,10 @@ def main():
     if len(batches[-1]) == 1:
         batches = (*batches[:-2], torch.cat(batches[-2:]))
     steps = len(batches) if args.full_epoch else args.steps
+    if args.matched_zero_block:
+        train_model(inputs, targets, heldout, kwargs, batches, steps, 0, args.seed,
+                    match_two_block_initialization=True)
+        return
     for blocks in ((2, 0) if args.compare else (2,)):
         train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, args.seed)
 
@@ -178,12 +184,17 @@ def restore_mixer_projections(model):
 
 
 def train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, seed,
-                *, outer_projections=False):
+                *, outer_projections=False, match_two_block_initialization=False):
     torch.manual_seed(seed)
     name = "CRAFT" if blocks else "Zero-block baseline"
     model = CRAFTModel(**kwargs, d_model=420, item_emb_dim=64, num_intents=2,
                        seq_encoder_type="swiglu", user_ns_tokens=2, item_ns_tokens=1,
-                       num_craft_blocks=blocks)
+                       num_craft_blocks=2 if match_two_block_initialization else blocks)
+    if match_two_block_initialization:
+        # Initialize the head and all shared layers before removing the blocks.
+        # The outer-FC run preserves the RNG state when it replaces its mixers.
+        model.blocks = nn.ModuleList()
+        name = "Matched zero-block control"
     if outer_projections:
         restore_mixer_projections(model)
         name = "CRAFT with outer projections"

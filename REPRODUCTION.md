@@ -77,3 +77,19 @@ done
 | 平均 | 0.467376 | 0.494162 | 0.429245 | 0.407688 |
 
 四次运行各覆盖 802 条训练样本，完成 26 次有效参数更新。保留 FC 的方案在两个种子下分别提高 AUC 0.003091、0.050481，验证 BCE 一升一降。验证集只有 16 个正例，且两次种子使用同一划分，结果仅提供方向性证据。日志在 /workspace/scratch/craft-mixer-seed42.log 和 /workspace/scratch/craft-mixer-seed43.log。
+
+## 零 Block 对照：共享初始化
+
+分支按结构重命名。原 repro/mixer 改为 repro/mixer-direct-swiglu，原本地 repro/mixer-projections 改为 repro/mixer-outer-fc。之前记录的旧名称对应当时的分支。
+
+与保留 FC 的实验使用相同的 Parquet 分片、802/198 用户划分、训练集词表、每域 32 条行为、批大小 32、种子 42 和 43、AdamW 学习率 0.0003、分类 BCE，以及相同的一轮训练批次顺序。确认输入分片的清单哈希与前面记录一致。每个种子先构造同一个双 Block 模型以完全对齐所有共享层初始权重，然后移除两个 Block，保留 tokenizer、序列池化、IntentGenerator 和分类头。保留 FC 的实验在替换 Mixer 后恢复随机数状态，因此两组移除或替换模块后以同一随机数状态开始训练。各模型实际执行的 Dropout 操作及参数规模会随架构变化。
+
+运行方式与上节相同，将 `--compare-mixers` 替换为 `--matched-zero-block` 即可。该对照测量整个双 Block 架构的差异，Mixer 单项影响应使用上节两种双 Block 方案的对照。
+
+| 种子 | 零 Block 验证 AUC | 保留 FC 验证 AUC | 零 Block 验证 BCE | 保留 FC 验证 BCE |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 0.520948 | 0.485234 | 0.502487 | 0.465533 |
+| 43 | 0.459478 | 0.503091 | 0.402042 | 0.349844 |
+| 平均 | 0.490213 | 0.494162 | 0.452264 | 0.407688 |
+
+两次零 Block 训练均完成 26 次更新，各覆盖全部 802 条训练样本。保留 FC 的方案相对零 Block 的平均 AUC 提高 0.003949，但两个种子的差异方向相反。两次验证 BCE 均下降。验证集只有 16 个正例。日志在 /workspace/scratch/craft-matched-zero-seed42.log 和 /workspace/scratch/craft-matched-zero-seed43.log。
