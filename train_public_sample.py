@@ -6,9 +6,10 @@ from hashlib import sha256
 
 import pyarrow.parquet as pq
 import torch
+from torch import nn
 from torch.nn import functional as F
 
-from craft_model import CRAFTModel, ModelInput
+from craft_model import CRAFTModel, ModelInput, SwiGLU
 from verify_real_batch import pad, schema_constant, values
 
 
@@ -101,6 +102,7 @@ def evaluate(model, inputs, targets, indices):
     with torch.inference_mode():
         scores = torch.cat([model(select(inputs, batch))[0].flatten()
                             for batch in indices.split(16)])
+    assert torch.isfinite(scores).all()
     labels = targets[indices].bool()
     gaps = scores[labels, None] - scores[~labels][None, :]
     auc = ((gaps > 0).float() + 0.5 * (gaps == 0).float()).mean()
@@ -116,7 +118,11 @@ def main():
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--full-epoch", action="store_true")
     parser.add_argument("--compare", action="store_true", help="also train a zero-block baseline")
+    parser.add_argument("--compare-mixers", action="store_true",
+                        help="also train with the two outer Mixer projections")
     args = parser.parse_args()
+    if args.compare and args.compare_mixers:
+        parser.error("choose only one comparison")
     if args.seq_cap < 1 or args.steps < 1:
         parser.error("seq-cap and steps must be positive")
     if args.batch_size < 2:
@@ -149,13 +155,41 @@ def main():
     for blocks in ((2, 0) if args.compare else (2,)):
         train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, args.seed)
 
+    if args.compare_mixers:
+        train_model(inputs, targets, heldout, kwargs, batches, steps, 2, args.seed,
+                    outer_projections=True)
 
-def train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, seed):
+
+def restore_mixer_projections(model):
+    # Match matrix weight counts: 2 * D * H + 3 * H * G = 3 * D * H.
+    # H is the existing gate width (4D), and G is the new gate width (D/3).
+    with torch.random.fork_rng(devices=[]):
+        for block in model.blocks:
+            mixer = block.bridge.mixer
+            width = mixer.D
+            expanded = mixer.swiglu.fc_out.in_features
+            mixer.swiglu = nn.Sequential(
+                nn.Linear(width, expanded),
+                SwiGLU(expanded, hidden_dim=max(1, round(width / 3))),
+                mixer.dropout,
+                nn.Linear(expanded, width),
+            )
+            mixer.dropout = nn.Identity()
+
+
+def train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, seed,
+                *, outer_projections=False):
     torch.manual_seed(seed)
     name = "CRAFT" if blocks else "Zero-block baseline"
     model = CRAFTModel(**kwargs, d_model=420, item_emb_dim=64, num_intents=2,
                        seq_encoder_type="swiglu", user_ns_tokens=2, item_ns_tokens=1,
                        num_craft_blocks=blocks)
+    if outer_projections:
+        restore_mixer_projections(model)
+        name = "CRAFT with outer projections"
+    mixer_parameters = sum(param.numel() for block in model.blocks
+                           for param in block.bridge.mixer.parameters())
+    print(name, "mixer parameters", mixer_parameters, flush=True)
     parameters = sum(param.numel() for param in model.parameters())
     print(name, "parameters", parameters, "before", evaluate(model, inputs, targets, heldout),
           flush=True)

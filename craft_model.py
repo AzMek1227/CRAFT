@@ -188,9 +188,11 @@ def apply_rope_to_tensor(
 
 
 class SwiGLU(nn.Module):
-    def __init__(self, d_model: int, hidden_mult: int = 4) -> None:
+    def __init__(self, d_model: int, hidden_mult: int = 4, *,
+                 hidden_dim: Optional[int] = None) -> None:
         super().__init__()
-        hidden_dim = d_model * hidden_mult
+        if hidden_dim is None:
+            hidden_dim = d_model * hidden_mult
         self.fc = nn.Linear(d_model, 2 * hidden_dim)
         self.fc_out = nn.Linear(hidden_dim, d_model)
 

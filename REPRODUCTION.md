@@ -51,3 +51,29 @@
 两个模型均完成 51 次更新、各覆盖 802 条训练样本，分类层参数更新且保持有限。两层 CRAFT 的验证 BCE 低于零 Block 对照，但 AUC 也更低。两个训练模型的 AUC 和 BCE 都没有超过固定正例率参考。这次结果只覆盖单一种子与固定划分的 16 个验证正例，无力支持架构优劣或论文分数的结论。
 
 运行环境为 PyTorch 2.8.0+cpu、PyArrow 27.0.0。运行日志在 /workspace/scratch/craft-public-epoch-seed42.log。将分片按文件名排序，用一行“文件名、空格、文件 SHA-256、换行”生成的清单 SHA-256 为 8c922c1aba065ba0313cfd64b81e2166f7aa902499a2def2d0f7e9cf258964cf。
+
+## Mixer 对照：保留两层外部 FC
+
+比较当前单 SwiGLU 与恢复外部 FC 的 Mixer。后者保留原代码中 SwiGLU 后、fc2 前的 Dropout。外层 fc1 从 420 投影到 1680，内部 SwiGLU 在 1680 维上接收和输出张量，外层 fc2 投影回 420。重排、归一化和残差沿用同一实现。
+
+单 SwiGLU 门控宽度为 1680。保留 FC 的方案用 140 维门控瓶颈，因此两组线性矩阵权重总数相等。对于模型宽度 D、外部宽度 H=4D、窄门控宽度 G，单 SwiGLU 的权重数为 3DH，带外部 FC 的权重数为 2DH+3HG，所以取 G=D/3。含偏置和归一化参数时，每个 Mixer 分别为 2,121,420 和 2,121,700 个参数，差 280。CPU 随机张量测试确认后一种 Mixer 的输入输出均为 [2,30,420]，各参数均获得有限梯度。
+
+沿用公开复赛样本预处理和 802/198 用户隔离划分。每组各跑一整轮，批大小 32，AdamW 学习率 0.0003，种子 42 与 43。每个种子内共享样本顺序和 Mixer 以外的模型初始权重。运行命令如下。
+
+```bash
+for seed in 42 43; do
+  /workspace/craft-venv/bin/python -B train_public_sample.py \
+    --full-epoch --compare-mixers --batch-size 32 --seed "$seed" \
+    /workspace/attachments/*/demo_part_*.parquet
+done
+```
+
+这个对照检验的是近似等参数预算下的两种 Mixer。保留 FC 的同时缩小了门控隐藏宽度，实验不能单独归因于增加两层 FC，也没有测量保留原内部八倍倍率时的表现。
+
+| 种子 | 单 SwiGLU 验证 AUC | 保留 FC 验证 AUC | 单 SwiGLU 验证 BCE | 保留 FC 验证 BCE |
+| --- | ---: | ---: | ---: | ---: |
+| 42 | 0.482143 | 0.485234 | 0.450441 | 0.465533 |
+| 43 | 0.452610 | 0.503091 | 0.408049 | 0.349844 |
+| 平均 | 0.467376 | 0.494162 | 0.429245 | 0.407688 |
+
+四次运行各覆盖 802 条训练样本，完成 26 次有效参数更新。保留 FC 的方案在两个种子下分别提高 AUC 0.003091、0.050481，验证 BCE 一升一降。验证集只有 16 个正例，且两次种子使用同一划分，结果仅提供方向性证据。日志在 /workspace/scratch/craft-mixer-seed42.log 和 /workspace/scratch/craft-mixer-seed43.log。
