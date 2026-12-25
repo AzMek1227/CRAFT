@@ -364,11 +364,9 @@ class TokenSubspaceMixer(nn.Module):
             self.d_sub = d_model // n_total
 
         self.norm = RMSNorm(d_model)
-        self.fc1 = nn.Linear(d_model, d_model * hidden_mult)
-        self.fc2 = nn.Linear(d_model * hidden_mult, d_model)
         self.dropout = nn.Dropout(dropout)
         self.post_norm = RMSNorm(d_model)
-        self.swiglu = SwiGLU(d_model,hidden_mult=8)
+        self.swiglu = SwiGLU(d_model, hidden_mult)
 
     def token_mixing(self, Q: torch.Tensor) -> torch.Tensor:
         B, T, D = Q.shape
@@ -387,10 +385,8 @@ class TokenSubspaceMixer(nn.Module):
             Q_hat = Q
 
         x = self.norm(Q_hat)
-        x = self.fc1(x)
         x = self.swiglu(x)
-        x = self.dropout(x)
-        Q_e = self.fc2(x)
+        Q_e = self.dropout(x)
 
         Q_boost = Q + Q_e
         Q_boost = self.post_norm(Q_boost)
