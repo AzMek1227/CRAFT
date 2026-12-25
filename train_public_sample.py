@@ -113,10 +113,14 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--seq-cap", type=int, default=32)
     parser.add_argument("--steps", type=int, default=12)
+    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--full-epoch", action="store_true")
+    parser.add_argument("--compare", action="store_true", help="also train a zero-block baseline")
     args = parser.parse_args()
     if args.seq_cap < 1 or args.steps < 1:
         parser.error("seq-cap and steps must be positive")
-    torch.manual_seed(args.seed)
+    if args.batch_size < 2:
+        parser.error("batch-size must be at least two")
     torch.set_num_threads(2)
     rows = [row for path in sorted(args.files) for row in pq.read_table(path).to_pylist()]
     print("input", len(rows), dict(Counter(row["label_type"] for row in rows)), flush=True)
@@ -136,29 +140,46 @@ def main():
     inputs, kwargs = prepare(train, train + valid, args.seq_cap)
     targets = torch.tensor([float(row["label_type"] == 2) for row in train + valid])
     heldout = torch.arange(len(train), len(targets))
+    batches = torch.randperm(len(train), generator=torch.Generator().manual_seed(args.seed)).split(
+        args.batch_size
+    )
+    if len(batches[-1]) == 1:
+        batches = (*batches[:-2], torch.cat(batches[-2:]))
+    steps = len(batches) if args.full_epoch else args.steps
+    for blocks in ((2, 0) if args.compare else (2,)):
+        train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, args.seed)
+
+
+def train_model(inputs, targets, heldout, kwargs, batches, steps, blocks, seed):
+    torch.manual_seed(seed)
+    name = "CRAFT" if blocks else "Zero-block baseline"
     model = CRAFTModel(**kwargs, d_model=420, item_emb_dim=64, num_intents=2,
-                       seq_encoder_type="swiglu", user_ns_tokens=2, item_ns_tokens=1)
-    print("before", evaluate(model, inputs, targets, heldout), flush=True)
+                       seq_encoder_type="swiglu", user_ns_tokens=2, item_ns_tokens=1,
+                       num_craft_blocks=blocks)
+    parameters = sum(param.numel() for param in model.parameters())
+    print(name, "parameters", parameters, "before", evaluate(model, inputs, targets, heldout),
+          flush=True)
     model.train()
     optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
     weight = model.clsfier[-1].weight
     initial = weight.detach().clone()
-    batches = torch.randperm(len(train)).split(8)
-    for step in range(args.steps):
-        if step and step % len(batches) == 0:
-            batches = torch.randperm(len(train)).split(8)
+    total_loss = 0.0
+    samples = 0
+    for step in range(steps):
         batch = batches[step % len(batches)]
-        if len(batch) == 1:
-            batch = torch.cat([batch, torch.randperm(len(train))[:1]])
         optimizer.zero_grad(set_to_none=True)
         logits, _ = model(select(inputs, batch))
         loss = F.binary_cross_entropy_with_logits(logits.flatten(), targets[batch])
         assert torch.isfinite(loss)
         loss.backward()
         optimizer.step()
-        print(f"step {step + 1} loss {loss.item():.6f}", flush=True)
+        total_loss += loss.item() * len(batch)
+        samples += len(batch)
+        if (step + 1) % 10 == 0 or step + 1 == steps:
+            print(name, "step", step + 1, "running BCE", total_loss / samples, flush=True)
     assert torch.isfinite(weight).all() and not torch.equal(initial, weight)
-    print("after", evaluate(model, inputs, targets, heldout), flush=True)
+    print(name, "after", evaluate(model, inputs, targets, heldout), "samples", samples,
+          flush=True)
 
 
 if __name__ == "__main__":
